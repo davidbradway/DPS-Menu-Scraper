@@ -463,11 +463,13 @@ def parse_filename(filename):
                 - "lunch"
                 - "afterschoolsnack"
                 - "snack"
-    Returns False if the filename does not contain the required information or contains "Carb" or "Achievement".
+    Returns False if the filename does not contain the required information or contains "Carb", "Achievement", or "Whitted".
     """
     if "Carb" in filename:
         return False
     if "Achievement" in filename:
+        return False
+    if "Whitted" in filename:
         return False
 
     if "Spanish" in filename:
