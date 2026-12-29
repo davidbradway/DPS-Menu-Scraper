@@ -48,6 +48,10 @@ jobs:
         workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
         service_account: ${{ secrets.WIF_SERVICE_ACCOUNT }}
 
+    - name: Check calendar access
+      run: |
+        python gcal.py --check
+
     - name: Post new menus to calendars
       run: |
         python gcal.py

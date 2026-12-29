@@ -8,9 +8,11 @@ Functions:
 - load_resources(): Loads the necessary resources such as calendar IDs and initializes the Google Calendar service.
 - process_zip(menu_ids, service, zip_filepath): Processes ICS files within a ZIP archive and uploads events to Google Calendar.
 - process_dir(menu_ids, service): Processes ICS files in the current directory and uploads events to Google Calendar.
+- check_calendars(menu_ids, service): Confirms every calendar can be written to, without changing anything.
 Usage:
 - Ensure you have 'credentials.json' for Google OAuth2 and 'menu_ids.json' for mapping filenames to calendar IDs.
 - Run the script. It will either process a ZIP file named 'calendars.zip' or process individual ICS files in the current directory.
+- Run with --check to only test access to every calendar. Nothing is posted.
 '''
 import datetime
 from datetime import date, timedelta, timezone
@@ -18,6 +20,7 @@ import zipfile
 import os
 import os.path
 import json
+import sys
 import pytz
 
 from ics import Calendar
@@ -255,12 +258,45 @@ def process_dir(menu_ids, service):
                 process_content(menu_ids, service, filename, content)
 
 
+def check_calendars(menu_ids, service):
+    """
+    Confirms that the current credentials can write to every calendar.
+    Reads at most one event per calendar and changes nothing. The API response
+    includes the caller's access role, which shows whether posting would work.
+    Args:
+        menu_ids (dict): A dictionary mapping filenames to Google Calendar IDs.
+        service (googleapiclient.discovery.Resource): The Google Calendar API service instance.
+    Returns:
+        bool: True if there is at least one calendar and all of them are writable.
+    """
+    calendars = {name: cal_id for name, cal_id in menu_ids.items() if cal_id != ''}
+    failures = 0
+    for name, cal_id in calendars.items():
+        try:
+            result = service.events().list(calendarId=cal_id, maxResults=1).execute()
+        except HttpError as error:
+            print(f"FAIL {name}: HTTP {error.resp.status} {error.reason}")
+            failures += 1
+            continue
+        role = result.get('accessRole')
+        if role in ('writer', 'owner'):
+            print(f"OK   {name}: {role}")
+        else:
+            print(f"FAIL {name}: access is '{role}', need 'writer' or 'owner'")
+            failures += 1
+    print(f"{len(calendars) - failures} of {len(calendars)} calendars are writable.")
+    return bool(calendars) and failures == 0
+
+
 if __name__ == "__main__":
     resources = load_resources()
     if resources is None:
         raise FileNotFoundError("menu_ids.json was not found")
 
     menu_ids, service = resources
+    if "--check" in sys.argv[1:]:
+        sys.exit(0 if check_calendars(menu_ids, service) else 1)
+
     zip_filepath = "calendars.zip"
     if os.path.exists(zip_filepath):
         process_zip(menu_ids, service, zip_filepath)
