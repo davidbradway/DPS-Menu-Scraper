@@ -3,3 +3,5 @@ __pycache__/
 *.ics
 *.json
 *.zip
+.bash_history
+history.txt
