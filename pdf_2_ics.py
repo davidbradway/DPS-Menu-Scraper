@@ -188,7 +188,6 @@ def parse_date_string(date_string, language):
     month_name = match.group(1)
     day = int(match.group(2))
 
-    year = datetime.now().year
     if language == "es":
         # list of month names
         month_names = [
@@ -224,6 +223,15 @@ def parse_date_string(date_string, language):
         month = month_names.index(month_name) + 1
     else:
         return None
+
+    # Menus don't include a year, so pick the one that puts the month closest
+    # to today (e.g. January menus processed in December are for next year).
+    today = datetime.now()
+    year = today.year
+    if month - today.month < -6:
+        year += 1
+    elif month - today.month > 6:
+        year -= 1
     return year, month, day
 
 
@@ -487,6 +495,8 @@ def parse_filename(filename):
         level = "elementary"
     elif "Primaria" in filename:
         level = "elementary"
+    elif "Primeria" in filename:  # typo used in DPS filenames
+        level = "elementary"
     elif "MS" in filename:
         level = "middle"
     elif "Intermedia" in filename:
@@ -516,6 +526,8 @@ def parse_filename(filename):
     elif "Prek" in filename:
         level = "prek"
     elif "Breakfast" in filename:
+        level = "k12"
+    elif "Desayuno" in filename:
         level = "k12"
     else:
         return False
